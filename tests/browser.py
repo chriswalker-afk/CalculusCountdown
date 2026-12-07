@@ -22,19 +22,34 @@ with sync_playwright() as p:
         def snapshot(label,full=False):
             check_width();page.screenshot(path=f'screenshots/{w}x{h}-{label}.png',full_page=full)
         def query(level,seed,ops):return f'?v=3&seed={seed}&level={level}&difficulty=standard&count=4&mode=classic&ops={ops}'
+        def check_card_family(level, required=None):
+            # MathML innerText may return mathematical italic Unicode (e.g. 𝑒)
+            # rather than the source identifier e. Inspect the visible MathML tokens.
+            tokens=page.locator('#cards mi').evaluate_all("(nodes)=>nodes.map(n=>({text:n.textContent,visible:n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0}))")
+            identifiers={t['text'] for t in tokens if t['visible']}
+            allowed={'easy':{'x'},'medium':{'x','sin','cos'},'hard':{'x','sin','cos','e','ln'}}[level]
+            assert identifiers<=allowed,(w,h,level,identifiers)
+            assert all(t['visible'] for t in tokens),(w,h,level,tokens)
+            if level=='medium':assert identifiers & {'sin','cos'},(w,h,level,identifiers,page.url)
+            if level=='hard':assert identifiers & {'e','ln'},(w,h,level,identifiers,page.url)
+            if required:assert required in identifiers,(w,h,level,required,identifiers)
+            return identifiers
         load(query('easy',17,'DIMR'));original=page.locator('#target').inner_html()
-        expect(page.locator('[data-level=easy]')).to_have_attribute('aria-pressed','true');expect(page.locator('.tile')).to_have_count(4);expect(page.locator('.op')).to_have_count(4)
+        expect(page.locator('[data-level=easy]')).to_have_attribute('aria-pressed','true');expect(page.locator('.tile')).to_have_count(4);expect(page.locator('.op')).to_have_count(4);check_card_family('easy')
         page.locator('#project').click();snapshot('easy')
         if w>=1000:
             box=page.locator('#clock').bounding_box();assert box['y']+box['height']<=h,(w,h,'clock outside viewport')
         page.locator('#hint').click();expect(page.locator('#solution h2')).to_have_text('Hint');page.locator('#step').click();expect(page.locator('.step')).to_have_count(1);page.locator('#full').click();expect(page.locator('#full')).to_be_disabled();page.locator('#hide').click();expect(page.locator('#solution')).to_be_hidden()
-        page.locator('[data-level=medium]').click();expect(page.locator('[data-level=medium]')).to_have_attribute('aria-pressed','true');expect(page.locator('.op')).to_have_count(5);assert 'sin' in page.locator('#cards').inner_text() or 'cos' in page.locator('#cards').inner_text()
+        page.locator('[data-level=medium]').click();expect(page.locator('[data-level=medium]')).to_have_attribute('aria-pressed','true');expect(page.locator('.op')).to_have_count(5);check_card_family('medium')
         page.locator('#prev').click();assert page.locator('#target').inner_html()==original;page.locator('#next').click();expect(page.locator('[data-level=medium]')).to_have_attribute('aria-pressed','true')
-        page.locator('[data-level=hard]').click();expect(page.locator('[data-level=hard]')).to_have_attribute('aria-pressed','true');assert 'ln' in page.locator('#cards').inner_text() or 'e' in page.locator('#cards').inner_text()
+        page.locator('[data-level=hard]').click();expect(page.locator('[data-level=hard]')).to_have_attribute('aria-pressed','true');check_card_family('hard')
         page.locator('#settings-toggle').click();expect(page.locator('#checks input[value=C]')).to_be_checked();page.locator('#checks input[value=C]').uncheck();page.locator('#apply').click();expect(page.locator('.op')).to_have_count(4)
         page.locator('[data-level=easy]').click();page.locator('#settings-toggle').click();expect(page.locator('#checks input[value=C]')).to_be_disabled();expect(page.locator('#checks input[value=C]')).not_to_be_checked();page.locator('#settings-toggle').click()
-        for level,seed in [('medium',7),('hard',15)]:
-            load(query(level,seed,'DIMRC'));page.locator('#project').click();snapshot(level);page.locator('#full').click();expect(page.locator('.step').first).to_contain_text('Compose',ignore_case=True);snapshot(level+'-solution',True);page.locator('#hide').click()
+        # Both branches of each tier are mandatory, not left to random sampling.
+        for level,seed,identifier,label in [('medium',5,'cos','medium-cosine'),('hard',5,'ln','hard-logarithm')]:
+            load(query(level,seed,'DIMRC'));check_card_family(level,identifier);page.locator('#project').click();snapshot(label)
+        for level,seed,identifier in [('medium',7,'sin'),('hard',15,'e')]:
+            load(query(level,seed,'DIMRC'));check_card_family(level,identifier);page.locator('#project').click();snapshot(level);page.locator('#full').click();expect(page.locator('.step').first).to_contain_text('Compose',ignore_case=True);snapshot(level+'-solution',True);page.locator('#hide').click()
         page.locator('#minutes').select_option('60');page.locator('#start').click();page.wait_for_timeout(1150);page.locator('#start').click();assert 0<int(page.locator('#clock').inner_text().split(':')[1])<60;page.locator('#reset').click();expect(page.locator('#clock')).to_have_text('01:00')
         page.bring_to_front();page.locator('#share').click();page.wait_for_function("['Puzzle link copied.', 'Copy this URL from your address bar.'].includes(document.getElementById('status').textContent)")
         if page.locator('#status').inner_text()=='Puzzle link copied.':
