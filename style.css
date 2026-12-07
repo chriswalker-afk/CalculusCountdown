@@ -5,3 +5,6 @@
 .level-bar{display:flex;gap:5px;align-items:center;margin-top:8px}.level-bar button{min-height:34px;padding:5px 15px;font-weight:650}.level-bar button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#172c32}.checks input:disabled+*{opacity:.5}
 @media(max-width:700px){.level-bar button{min-height:40px;padding:6px 14px}}
 @media(min-width:701px) and (max-height:800px){main{padding:14px 20px}h1{font-size:clamp(27px,3vw,38px)}.target{padding:8px 12px;margin:10px 0}.target .formula{font-size:clamp(32px,4.4vw,62px)}.tile{min-height:78px}.cards{margin-bottom:12px}.ops{margin-bottom:7px}.rules{font-size:clamp(14px,1.2vw,17px)}.controls{margin:8px 0}.level-bar{margin-top:5px}}
+
+/* Keep the two definitions distinct even in a narrow solution card. */
+.composition-definitions{display:grid;gap:.24em;min-width:0}.step .composition-definition{margin:0}.step .composition-result{margin:.28em 0 0;padding-top:.28em;border-top:1px solid var(--line)}

@@ -23,7 +23,7 @@ function working(s){
  if(s.op==='I')left=row(mo('∫'),group(A),mi('d'),x);
  if(s.op==='R')left=frac(mn(1),A);
  if(s.op==='M'||s.op==='A'||s.op==='S')left=row(par(a),symbols[s.op],par(b));
- if(s.op==='C')return '<div class="equation formula">'+math(row(mi('f'),group(x),mo('='),A))+math(row(mi('g'),group(x),mo('='),B))+'</div><div class="formula">'+math(row(symbols.C,mo('='),expr(s.out)))+'</div>';
+ if(s.op==='C')return '<div class="composition-definitions"><div class="composition-definition formula">'+math(row(mi('f'),group(x),mo('='),A))+'</div><div class="composition-definition formula">'+math(row(mi('g'),group(x),mo('='),B))+'</div></div><div class="composition-result formula">'+math(row(symbols.C,mo('='),expr(s.out)))+'</div>';
  return '<div class="equation formula">'+math(left)+math(row(mo('='),expr(s.out)))+'</div>';
 }
 function rule(s){
