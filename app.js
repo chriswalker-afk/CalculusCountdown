@@ -1,82 +1,90 @@
 "use strict";
 const E=window.CalculusEngine,$=id=>document.getElementById(id);
-const symbols={D:"d/dx",I:"∫",M:"×",R:"1/f(x)",A:"+",S:"−",C:"f(g(x))"};
-const frac=(n,d)=>'<span class="frac"><span>'+n+'</span><span>'+d+'</span></span>';
-const pow=(b,n)=>n===1?b:b+'<sup>'+n+'</sup>';
+const mi=v=>'<mi>'+v+'</mi>',mn=v=>'<mn>'+v+'</mn>',mo=v=>'<mo>'+v+'</mo>',row=(...v)=>'<mrow>'+v.join('')+'</mrow>',frac=(a,b)=>'<mfrac>'+a+b+'</mfrac>',pow=(a,b)=>'<msup>'+a+b+'</msup>',math=v=>'<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">'+v+'</math>',x=mi('x'),group=v=>row(mo('('),v,mo(')'));
+const number=v=>v<0?row(mo('−'),mn(-v)):mn(v);
+const symbols={D:frac(mi('d'),row(mi('d'),x)),I:mo('∫'),M:mo('×'),R:frac(mn(1),row(mi('f'),group(x))),A:mo('+'),S:mo('−'),C:row(mi('f'),group(row(mi('g'),group(x))))};
 function expr(f){
- if(!f.length)return "0";
- return f.map((a,i)=>{
-  let factors=[];
-  if(a.p){const p=a.p/2;factors.push(p===1?"x":pow("x",Number.isInteger(p)?p:a.p+"/2"))}
-  if(a.e)factors.push(pow("e",a.e===1?"x":a.e===-1?"−x":a.e+"x"));
-  if(a.t)factors.push((a.t===1?"sin":"cos")+"("+ (a.k===1?"":a.k)+"x)");
-  if(a.l)factors.push(a.l===1?"ln x":pow("(ln x)",a.l));
-  const coefficient=Math.abs(a.n)===1&&a.d===1&&factors.length?"":a.d===1?String(Math.abs(a.n)):frac(Math.abs(a.n),a.d);
-  return (a.n<0?(i?" − ":"−"):(i?" + ":""))+coefficient+(coefficient&&factors.length?" ":"")+factors.join(" ");
- }).join("");
+ if(!f.length)return mn(0);
+ return row(...f.map((a,i)=>{
+  const factors=[];
+  if(a.p)factors.push(a.p===2?x:pow(x,a.p%2?frac(number(a.p),mn(2)):number(a.p/2)));
+  if(a.e)factors.push(pow(mi('e'),row(a.e===1?'':a.e===-1?mo('−'):number(a.e),x)));
+  if(a.t)factors.push(row(mi(a.t===1?'sin':'cos'),group(row(a.k===1?'':mn(a.k),x))));
+  if(a.l)factors.push(a.l===1?row(mi('ln'),x):pow(group(row(mi('ln'),x)),mn(a.l)));
+  const c=Math.abs(a.n)===1&&a.d===1&&factors.length?'':a.d===1?mn(Math.abs(a.n)):frac(mn(Math.abs(a.n)),mn(a.d));
+  return row(a.n<0?mo('−'):i?mo('+'):'',c,...factors);
+ }));
 }
-const par=f=>f.length>1||f[0]?.n<0?"("+expr(f)+")":expr(f);
+const par=f=>f.length>1||f[0]?.n<0?group(expr(f)):expr(f);
 function working(s){
- const [a,b]=s.inputs, x=expr(a), y=b?expr(b):"";
- let left;
- if(s.op==="D")left=frac("d","dx")+"("+x+")";
- if(s.op==="I")left="∫ ("+x+") dx";
- if(s.op==="R")left=frac("1",x);
- if(s.op==="M")left=par(a)+" × "+par(b);
- if(s.op==="A")left=par(a)+" + "+par(b);
- if(s.op==="S")left=par(a)+" − "+par(b);
- if(s.op==="C")left="f(g(x)), f(x) = "+x+", g(x) = "+y+" ⇒";
- return left+" = "+expr(s.out)+(s.op==="I"?" <small> (C = 0)</small>":"");
+ const [a,b]=s.inputs,A=expr(a),B=b?expr(b):'';let left;
+ if(s.op==='D')left=row(symbols.D,group(A));
+ if(s.op==='I')left=row(mo('∫'),group(A),mi('d'),x);
+ if(s.op==='R')left=frac(mn(1),A);
+ if(s.op==='M'||s.op==='A'||s.op==='S')left=row(par(a),symbols[s.op],par(b));
+ if(s.op==='C')return math(row(mi('f'),group(x),mo('='),A,mo(','),mi('g'),group(x),mo('='),B))+'<div class="formula">'+math(row(symbols.C,mo('='),expr(s.out)))+'</div>';
+ return math(row(left,mo('='),expr(s.out)));
+}
+function rule(s){
+ if(s.op==='I')return 'Antiderivative; take C = 0.'+(s.inputs[0].some(a=>a.l||a.p&&(a.e||a.t))?' Integration by parts.':'');
+ if(s.op==='D'){const f=s.inputs[0];return f.some(a=>[a.p,a.e,a.t,a.l].filter(Boolean).length>1)?'Product rule (and chain rule where needed).':f.some(a=>Math.abs(a.e)>1||a.k>1)?'Chain rule.':'Differentiate term by term.'}
+ return {M:'Multiply and simplify.',A:'Collect like terms.',S:'Subtract and simplify.',R:'Take the reciprocal.',C:'Substitute g(x) into f(x).'}[s.op];
 }
 let history=[],index=-1,revealed=0,showHint=false,deadline=null,remaining=120000,tick=null;
-const defaults={course:"AS",family:"mixed",difficulty:"standard",count:4,mode:"classic",ops:["D","I","M","R"]};
+const defaults={course:'AS',family:'mixed',difficulty:'standard',count:4,mode:'classic',ops:['D','I','M','R']};
+const courseNames={AS:'AS level',AL:'A level',Custom:'Custom'};
+const familyNames={mixed:'Mixed',polynomial:'Polynomials',powers:'Negative / fractional powers',exponential:'Exponentials',logarithm:'Logarithms',trigonometric:'Trigonometry',composite:'Linear composites'};
 for(const [op,name] of Object.entries(E.OPS)){
- const label=document.createElement("label"),input=document.createElement("input");input.type="checkbox";input.value=op;input.name="operation";label.append(input,document.createTextNode(name));$("checks").append(label);
+ const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.value=op;input.name='operation';label.append(input,document.createTextNode(name));$('checks').append(label);
 }
-function sync(s){for(const k of ["course","family","difficulty","count","mode"])$(k).value=s[k];for(const el of $("checks").querySelectorAll("input"))el.checked=s.ops.includes(el.value);filterFamilies()}
-function filterFamilies(){for(const o of $("family").options)o.disabled=$("course").value==="AS"&&!["mixed","polynomial","powers"].includes(o.value);if($("family").selectedOptions[0]?.disabled)$("family").value="mixed"}
-$("course").onchange=filterFamilies;
-function read(){return {course:$("course").value,family:$("family").value,difficulty:$("difficulty").value,count:+$("count").value,mode:$("mode").value,ops:[...$("checks").querySelectorAll("input:checked")].map(e=>e.value)}}
+function sync(s){for(const k of ['course','family','difficulty','count','mode'])$(k).value=s[k];for(const el of $('checks').querySelectorAll('input'))el.checked=s.ops.includes(el.value);filterFamilies()}
+function filterFamilies(){for(const o of $('family').options)o.disabled=$('course').value==='AS'&&!['mixed','polynomial','powers'].includes(o.value);if($('family').selectedOptions[0]?.disabled)$('family').value='mixed'}
+$('course').onchange=filterFamilies;
+function read(){return {course:$('course').value,family:$('family').value,difficulty:$('difficulty').value,count:+$('count').value,mode:$('mode').value,ops:[...$('checks').querySelectorAll('input:checked')].map(e=>e.value)}}
 function current(){return history[index]}
-function status(s,error=false){$("status").textContent=s;$("status").className=error?"error":""}
+function status(s,error=false){$('status').textContent=s;$('status').className=error?'error':''}
+function fit(){for(const m of document.querySelectorAll('.formula math,.tile math')){if(!m.getClientRects().length)continue;m.style.fontSize='';const p=m.parentElement;const available=p.classList.contains('tile')?p.clientWidth-16:p.clientWidth;const w=m.getBoundingClientRect().width;if(w>available&&available>0)m.style.fontSize=Math.max(0.12,available/w*0.97)+'em'}}
+window.addEventListener('resize',fit);
+function settings(on){$('settings').hidden=!on;$('settings-toggle').setAttribute('aria-expanded',String(on));if(on)$('settings').scrollIntoView({block:'nearest'})}
+$('settings-toggle').onclick=()=>settings($('settings').hidden);
 function renderSolution(){
- const p=current();if(!p)return;const el=$("solution");el.hidden=!revealed&&!showHint;
- let h="<h2>"+(revealed?"Worked solution":"Hint")+"</h2>";
- if(showHint&&!revealed)h+='<p>One useful intermediate function is:</p><div class="formula">'+expr(p.steps[0].out)+"</div>";
- if(revealed){for(let i=0;i<revealed;i++){const s=p.steps[i];h+='<div class="step"><div class="label">Step '+(i+1)+' · '+E.OPS[s.op]+'</div><div class="formula">'+working(s)+'</div></div>'}if(revealed===p.steps.length)h+='<p>✓ Target achieved in '+p.steps.length+' operations. Other valid routes may exist.</p>'}
- el.innerHTML=h;$("step").disabled=revealed===p.steps.length;$("full").disabled=revealed===p.steps.length;$("hide").disabled=el.hidden;
+ const p=current();if(!p)return;const el=$('solution');el.hidden=!revealed&&!showHint;document.body.classList.toggle('solution-open',!el.hidden);
+ let h='<h2>'+(revealed?'Worked solution':'Hint')+'</h2>';
+ if(showHint&&!revealed)h+='<p>One useful intermediate function is:</p><div class="formula hint-formula">'+math(expr(p.steps[0].out))+'</div>';
+ if(revealed){h+='<div class="steps">';for(let i=0;i<revealed;i++){const s=p.steps[i];h+='<div class="step"><div class="label">Step '+(i+1)+' · '+E.OPS[s.op]+'</div><div class="formula">'+working(s)+'</div><p>'+rule(s)+'</p></div>'}h+='</div>';if(revealed===p.steps.length)h+='<p>Target achieved in '+p.steps.length+' operations. Other valid routes may exist.</p>'}
+ el.innerHTML=h;$('step').disabled=revealed===p.steps.length;$('full').disabled=revealed===p.steps.length;$('hide').disabled=el.hidden;$('hint').disabled=showHint||revealed>0;fit();
 }
 function render(){
  const p=current();if(!p)return;revealed=0;showHint=false;sync(p.settings);
- $("meta").textContent="Puzzle "+(index+1)+" · "+p.settings.course+" · "+p.settings.difficulty+" · "+p.settings.family;
- $("target").innerHTML=expr(p.target);$("cards").innerHTML=p.cards.map(c=>'<div class="tile formula">'+expr(c.expr)+'</div>').join("");
- $("ops").innerHTML=p.settings.ops.map(op=>'<div class="op"><div class="formula">'+symbols[op]+'</div><small>'+E.OPS[op]+'</small></div>').join("");
- $("rules").textContent=p.settings.mode==="all"?"Challenge: use every starting card to reach the target.":p.settings.mode==="efficient"?"Challenge: find the shortest route you can.":"Challenge: construct the target using the permitted operations.";
- $("prev").disabled=index===0;renderSolution();resetTimer();status("");
- const q=new URLSearchParams({v:"1",seed:String(p.seed),course:p.settings.course,family:p.settings.family,difficulty:p.settings.difficulty,count:String(p.settings.count),mode:p.settings.mode,ops:p.settings.ops.join("")});window.history.replaceState(null,"","?"+q);
+ $('meta').textContent='Puzzle '+(index+1)+' · '+courseNames[p.settings.course]+' · '+p.settings.difficulty[0].toUpperCase()+p.settings.difficulty.slice(1)+' · '+familyNames[p.settings.family];
+ $('target').innerHTML=math(expr(p.target));$('cards').style.setProperty('--card-count',p.cards.length);$('cards').innerHTML=p.cards.map(c=>'<div class="tile formula">'+math(expr(c.expr))+'</div>').join('');
+ $('ops').innerHTML=p.settings.ops.map(op=>'<div class="op"><div class="formula">'+math(symbols[op])+'</div><small>'+E.OPS[op]+'</small></div>').join('');
+ $('rules').textContent=p.settings.mode==='all'?'Challenge: use every starting card to reach the target.':p.settings.mode==='efficient'?'Challenge: find the shortest route you can.':'Challenge: construct the target using the permitted operations.';
+ $('prev').disabled=index===0;renderSolution();resetTimer();status('');
+ const q=new URLSearchParams({v:'2',seed:String(p.seed),course:p.settings.course,family:p.settings.family,difficulty:p.settings.difficulty,count:String(p.settings.count),mode:p.settings.mode,ops:p.settings.ops.join('')});window.history.replaceState(null,'','?'+q);fit();
 }
 function generate(settings,seed){
- try{const p=E.generate(seed??crypto.getRandomValues(new Uint32Array(1))[0],settings);if(!E.replay(p))throw Error("Puzzle validation failed.");history=history.slice(0,index+1);history.push(p);index++;render();return true}catch(e){status(e.message,true);return false}
+ try{const p=E.generate(seed??crypto.getRandomValues(new Uint32Array(1))[0],settings);if(!E.replay(p))throw Error('Puzzle validation failed.');history=history.slice(0,index+1);history.push(p);index++;render();return true}catch(e){status(e.message,true);return false}
 }
-function updateClock(){const s=Math.ceil(remaining/1000);$("clock").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")}
-function stop(){clearInterval(tick);tick=null;deadline=null;$("start").textContent="Start"}
-function resetTimer(){stop();remaining=+$("minutes").value*1000;updateClock()}
-$("start").onclick=()=>{if(tick){remaining=Math.max(0,deadline-Date.now());stop();updateClock();return}if(!remaining)resetTimer();deadline=Date.now()+remaining;$("start").textContent="Pause";tick=setInterval(()=>{remaining=Math.max(0,deadline-Date.now());updateClock();if(!remaining){stop();status("Time is up — reveal the solution when ready.")}},100)};
-$("reset").onclick=resetTimer;$("minutes").onchange=resetTimer;
-$("prev").onclick=()=>{if(index>0){index--;render()}};
-$("next").onclick=()=>{if(index<history.length-1){index++;render()}else generate(current()?.settings||defaults)};
-$("apply").onclick=()=>{if(generate(read()))$("settings").open=false};
-$("hint").onclick=()=>{showHint=true;renderSolution()};
-$("step").onclick=()=>{revealed=Math.min(current().steps.length,revealed+1);renderSolution()};
-$("full").onclick=()=>{revealed=current().steps.length;renderSolution()};
-$("hide").onclick=()=>{revealed=0;showHint=false;renderSolution()};
-$("share").onclick=async()=>{try{await navigator.clipboard.writeText(location.href);status("Puzzle link copied.")}catch{status("Copy this URL from your address bar.")}};
-$("project").onclick=()=>{const on=document.body.classList.toggle("projection");$("project").textContent=on?"Exit projection":"Projection mode"};
-$("fullscreen").onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{status("Full screen is unavailable in this browser.")}};
-document.addEventListener("fullscreenchange",()=>{$("fullscreen").textContent=document.fullscreenElement?"Exit full screen":"Full screen"});
+function updateClock(){const s=Math.ceil(remaining/1000);$('clock').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function stop(){clearInterval(tick);tick=null;deadline=null;$('start').textContent='Start'}
+function resetTimer(){stop();remaining=+$('minutes').value*1000;updateClock()}
+$('start').onclick=()=>{if(tick){remaining=Math.max(0,deadline-Date.now());stop();updateClock();return}if(!remaining)resetTimer();deadline=Date.now()+remaining;$('start').textContent='Pause';tick=setInterval(()=>{remaining=Math.max(0,deadline-Date.now());updateClock();if(!remaining){stop();status('Time is up — reveal the solution when ready.')}},100)};
+$('reset').onclick=resetTimer;$('minutes').onchange=resetTimer;
+$('prev').onclick=()=>{if(index>0){index--;render()}};
+$('next').onclick=()=>{if(index<history.length-1){index++;render()}else generate(current()?.settings||defaults)};
+$('apply').onclick=()=>{if(generate(read())){settings(false);window.scrollTo(0,0)}else $('status').scrollIntoView({block:'nearest'})};
+$('hint').onclick=()=>{showHint=true;renderSolution();$('solution').scrollIntoView({block:'nearest'})};
+$('step').onclick=()=>{revealed=Math.min(current().steps.length,revealed+1);renderSolution();$('solution').scrollIntoView({block:'nearest'})};
+$('full').onclick=()=>{revealed=current().steps.length;renderSolution();$('solution').scrollIntoView({block:'nearest'})};
+$('hide').onclick=()=>{revealed=0;showHint=false;renderSolution();window.scrollTo(0,0)};
+$('share').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);status('Puzzle link copied.')}catch{status('Copy this URL from your address bar.')}};
+$('project').onclick=()=>{const on=document.body.classList.toggle('projection');$('project').textContent=on?'Exit projection':'Projection mode';$('project').setAttribute('aria-pressed',String(on));if(on)settings(false);fit()};
+$('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{status('Full screen is unavailable in this browser.')}};
+document.addEventListener('fullscreenchange',()=>{$('fullscreen').textContent=document.fullscreenElement?'Exit full screen':'Full screen';fit()});
 sync(defaults);
 const q=new URLSearchParams(location.search);
-if(q.get("v")==="1"&&/^\d{1,10}$/.test(q.get("seed")||"")){
- const s={course:q.get("course"),family:q.get("family"),difficulty:q.get("difficulty"),count:+q.get("count"),mode:q.get("mode"),ops:(q.get("ops")||"").split("")};
- if(!generate(s,+q.get("seed")))generate(defaults);
-}else generate(defaults);
+if(q.get('v')==='2'&&/^\d{1,10}$/.test(q.get('seed')||'')&&+q.get('seed')<=4294967295){
+ const s={course:q.get('course'),family:q.get('family'),difficulty:q.get('difficulty'),count:+q.get('count'),mode:q.get('mode'),ops:(q.get('ops')||'').split('')};
+ if(!generate(s,+q.get('seed'))){generate(defaults);status('The shared puzzle could not be generated; a new puzzle is displayed.',true)}
+}else{generate(defaults);if(q.has('seed'))status('This puzzle link is from an older or invalid generator version. A new puzzle is displayed.',true)}

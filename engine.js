@@ -5,13 +5,13 @@ const CalculusEngine = (function createEngine() {
   const UNARY=["D","I","R"], BINARY=["M","A","S","C"];
   const FAMILIES=["polynomial","powers","exponential","logarithm","trigonometric","composite","mixed"];
   const DIFFICULTY={starter:[1,2],standard:[2,3],challenge:[3,4],platinum:[4,5]};
-  const gcd=(a,b)=>{a=Math.abs(a);b=Math.abs(b);while(b){[a,b]=[b,a%b]}return a||1};
-  function rat(n,d=1){if(!Number.isSafeInteger(n)||!Number.isSafeInteger(d)||d===0)throw Error("Invalid rational");if(d<0){n=-n;d=-d}const g=gcd(n,d);return [n/g,d/g]}
+  const gcd=(a,b)=>{a=a<0n?-a:a;b=b<0n?-b:b;while(b){[a,b]=[b,a%b]}return a||1n};
+  function rat(n,d=1){n=BigInt(n);d=BigInt(d);if(!d)throw Error("Invalid rational");if(d<0n){n=-n;d=-d}const g=gcd(n,d),a=Number(n/g),b=Number(d/g);if(!Number.isSafeInteger(a)||!Number.isSafeInteger(b))throw Error("Rational outside supported range");return [a,b]}
   function term(n=1,d=1,p=0,e=0,t=0,k=0,l=0){const r=rat(n,d);return {n:r[0],d:r[1],p,e,t,k:t?k:0,l}}
   const shape=t=>[t.p,t.e,t.t,t.k,t.l].join(",");
   function norm(terms){
     const map=new Map();
-    for(const a of terms){if(!a.n)continue;const k=shape(a);const b=map.get(k);map.set(k,b?term(a.n*b.d+b.n*a.d,a.d*b.d,a.p,a.e,a.t,a.k,a.l):a)}
+    for(const a of terms){if(!a.n)continue;const k=shape(a);const b=map.get(k);map.set(k,b?term(BigInt(a.n)*BigInt(b.d)+BigInt(b.n)*BigInt(a.d),BigInt(a.d)*BigInt(b.d),a.p,a.e,a.t,a.k,a.l):a)}
     const out=[...map.values()].filter(a=>a.n).sort((a,b)=>b.e-a.e||b.p-a.p||b.l-a.l||a.t-b.t||a.k-b.k);
     if(out.length>8||out.some(a=>Math.abs(a.n)>4000||a.d>2000||Math.abs(a.p)>20||Math.abs(a.e)>6||a.k>8||a.l>3))throw Error("Expression outside supported range");
     return out;
@@ -19,7 +19,7 @@ const CalculusEngine = (function createEngine() {
   const key=f=>JSON.stringify(f.map(a=>[a.n,a.d,a.p,a.e,a.t,a.k,a.l]));
   const eq=(a,b)=>key(a)===key(b);
   const constant=f=>f.length===0||f.every(a=>!a.p&&!a.e&&!a.t&&!a.l);
-  const scale=(a,n,d=1,changes={})=>{const b={...a,...changes};return term(a.n*n,a.d*d,b.p,b.e,b.t,b.k,b.l)};
+  const scale=(a,n,d=1,changes={})=>{const b={...a,...changes};return term(BigInt(a.n)*BigInt(n),BigInt(a.d)*BigInt(d),b.p,b.e,b.t,b.k,b.l)};
   function diff(f){
     const r=[];
     for(const a of f){
@@ -44,7 +44,7 @@ const CalculusEngine = (function createEngine() {
     const r=[];
     for(const a of f)for(const b of g){
       if(a.t&&b.t)throw Error("Two trig factors not supported");
-      r.push(term(a.n*b.n,a.d*b.d,a.p+b.p,a.e+b.e,a.t||b.t,a.k||b.k,a.l+b.l));
+      r.push(term(BigInt(a.n)*BigInt(b.n),BigInt(a.d)*BigInt(b.d),a.p+b.p,a.e+b.e,a.t||b.t,a.k||b.k,a.l+b.l));
     }return norm(r);
   }
   function compose(f,g){
@@ -95,12 +95,12 @@ const CalculusEngine = (function createEngine() {
   function sanitize(raw={}){
     const course=["AS","AL","Custom"].includes(raw.course)?raw.course:"AS";
     const family=FAMILIES.includes(raw.family)?raw.family:"mixed";
-    const difficulty=DIFFICULTY[raw.difficulty]?raw.difficulty:"standard";
+    const difficulty=Object.hasOwn(DIFFICULTY,raw.difficulty)?raw.difficulty:"standard";
     const mode=["classic","all","efficient"].includes(raw.mode)?raw.mode:"classic";
     const count=[3,4,5,6].includes(Number(raw.count))?Number(raw.count):4;
     const ops=[...new Set(Array.isArray(raw.ops)?raw.ops.filter(o=>Object.hasOwn(OPS,o)):["D","I","M","R"])];
     if(!ops.some(o=>o==="D"||o==="I"))throw Error("Choose differentiation or integration.");
-    if(mode==="all"&&!ops.some(o=>BINARY.includes(o)))throw Error("Use all cards requires at least one two-card operation.");
+    if(mode==="all"&&!ops.some(o=>["M","A","S"].includes(o)))throw Error("Use all cards requires multiplication, addition or subtraction (composition alone is too restrictive).");
     if(course==="AS"&&!["polynomial","powers","mixed"].includes(family))throw Error("Choose A level or Custom for this function family.");
     return {course,family,difficulty,mode,count,ops};
   }
@@ -142,7 +142,7 @@ const CalculusEngine = (function createEngine() {
         const needCalc=!usedCalc&&slots===1;
         const candidates=[];
         const add=(op,a,b,out)=>{
-          if(!allowedResult(out,s)||seen.has(key(out))||eq(out,a.expr)||b&&eq(out,b.expr))return;
+          if(!allowedResult(out,s)||out.length>5||seen.has(key(out))||eq(out,a.expr)||b&&eq(out,b.expr))return;
           const cal=op==="D"||op==="I";
           const focus=cal&&(focusMatch(a.expr,s.family)||focusMatch(out,s.family));
           let w=1+(cal?2:0)+(focus&&!focused?5:0)+(b&&s.mode==="all"?5:0);
