@@ -10,3 +10,9 @@ Actual local Chromium rendering at 1920×1080, 1366×768, 1024×768, 390×844 an
 
 ## Deployment
 Pages build and deployment for the first polished commit passed. Direct external browsing from the assistant environment was blocked; the acceptance workflow separately checks the live HTTPS application files against the checked-out versions. Review the latest workflow status before claiming final external verification.
+
+## Starting-card levels — 2026-12-08
+
+Base: 2b506d3ef14af5a30543ca7498645da905cdf6e8. Three cumulative levels replace the previous course/family selectors; route length and other teacher settings remain independent. The legacy engine and its version-2 share links remain supported. Composition is default-on in Medium/Hard and disabled in Easy. The new bounded algebra supports exact linear and nonlinear positive-monomial compositions and corresponding differentiation and supported reverse-chain integrals, as well as logarithmic compositions and inverse identities. Domain x>0; no general CAS claims.
+
+Local mathematical regression: all 1,903 legacy puzzles and 21,216 numerical operation checks passed; all 1,164 new-tier puzzles and 11,670 numerical checks passed, including 222 composition routes and 268 nonlinear intermediate steps. Five local Chromium viewport interaction checks and 35 screenshots passed; local layout harness injected assets and simulated URL/clipboard transport because network navigation is restricted. The real-origin CI suite repeats browser interactions and verifies the custom domain's five runtime files independently. Consult the exact-head workflow before declaring CI/deployment accepted.

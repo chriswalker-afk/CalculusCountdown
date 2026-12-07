@@ -1,102 +1,52 @@
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from threading import Thread
 import os
 os.chdir(Path(__file__).resolve().parents[1])
 class Handler(SimpleHTTPRequestHandler):
-    def log_message(self, *args): pass
-server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
-Thread(target=server.serve_forever, daemon=True).start()
-url = f'http://127.0.0.1:{server.server_port}/?v=2&seed=17&course=AS&family=mixed&difficulty=standard&count=4&mode=classic&ops=DIMR'
+    def log_message(self,*args): pass
+server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+Thread(target=server.serve_forever,daemon=True).start()
+base=f'http://127.0.0.1:{server.server_port}/'
 Path('screenshots').mkdir(exist_ok=True)
 with sync_playwright() as p:
-    browser = p.chromium.launch()
+    browser=p.chromium.launch()
     for w,h in [(1920,1080),(1366,768),(1024,768),(390,844),(844,390)]:
-        ctx = browser.new_context(viewport={'width':w,'height':h},permissions=['clipboard-read','clipboard-write'])
-        page = ctx.new_page()
-        errors = []
-        page.on('pageerror', lambda e: errors.append(str(e)))
-        page.goto(url)
-        page.locator('#target math').wait_for()
-        original = page.locator('#target').inner_html()
-        assert page.locator('.tile').count() == 4
-        assert page.locator('#solution').is_hidden()
-        page.locator('#project').click()
-        assert page.locator('#project').get_attribute('aria-pressed') == 'true'
-        page.screenshot(path=f'screenshots/{w}x{h}-puzzle.png')
-        assert not page.evaluate('document.documentElement.scrollWidth>innerWidth')
-        if w >= 1000:
-            box=page.locator('#clock').bounding_box()
-            assert box['y']+box['height'] <= h
-        page.locator('#hint').click()
-        assert page.locator('#solution h2').inner_text() == 'Hint'
-        page.locator('#step').click()
-        assert page.locator('.step').count() == 1
-        page.locator('#full').click()
-        assert page.locator('.step').count() >= 2
-        page.screenshot(path=f'screenshots/{w}x{h}-solution.png',full_page=True)
-        page.locator('#hide').click()
-        assert page.locator('#solution').is_hidden()
-        page.locator('#minutes').select_option('60')
-        page.locator('#start').click()
-        page.wait_for_timeout(1150)
-        page.locator('#start').click()
-        assert 0 < int(page.locator('#clock').inner_text().split(':')[1]) < 60
-        page.locator('#reset').click()
-        assert page.locator('#clock').inner_text() == '01:00'
-        page.bring_to_front()
-        page.locator('#share').click()
-        page.wait_for_function("['Puzzle link copied.', 'Copy this URL from your address bar.'].includes(document.getElementById('status').textContent)")
-        if page.locator('#status').inner_text() == 'Puzzle link copied.':
-            assert page.evaluate('navigator.clipboard.readText()') == page.url
-        else:
-            print(f'Clipboard unavailable in browser; address-bar fallback verified at {w}x{h}')
-        shared = page.url
-        page.locator('#next').click()
-        page.locator('#prev').click()
-        assert page.locator('#target').inner_html() == original
-        page.locator('#next').click()
-        assert page.locator('#meta').inner_text().startswith('Puzzle 2')
-        page.goto(shared)
-        assert page.locator('#target').inner_html() == original
-        page.locator('#settings-toggle').click()
-        assert page.locator('#family option[value=exponential]').evaluate('(o)=>o.disabled')
-        page.locator('#course').select_option('AL')
-        assert not page.locator('#family option[value=exponential]').evaluate('(o)=>o.disabled')
-        page.locator('#family').select_option('trigonometric')
-        page.locator('#difficulty').select_option('challenge')
-        page.locator('#count').select_option('6')
-        page.locator('#mode').select_option('all')
-        for op in ['A','S','C']:
-            page.locator(f'#checks input[value={op}]').check()
-        page.screenshot(path=f'screenshots/{w}x{h}-settings.png',full_page=True)
-        page.locator('#apply').click()
-        assert page.locator('#settings').is_hidden(), page.locator('#status').inner_text()
-        assert page.locator('.tile').count() == 6
-        assert page.locator('.op').count() == 7
-        page.locator('#full').click()
-        assert page.locator('.step').count() >= 6
-        assert not page.evaluate('document.documentElement.scrollWidth>innerWidth')
-        page.screenshot(path=f'screenshots/{w}x{h}-advanced.png',full_page=True)
-        page.locator('#hide').click()
-        page.locator('#settings-toggle').click()
-        page.locator('#checks input[value=D]').uncheck()
-        page.locator('#checks input[value=I]').uncheck()
-        page.locator('#apply').click()
-        assert 'Choose differentiation or integration' in page.locator('#status').inner_text()
-        assert page.locator('#settings').is_visible()
-        page.locator('#settings-toggle').click()
-        page.locator('#fullscreen').click()
-        page.wait_for_timeout(200)
+        ctx=browser.new_context(viewport={'width':w,'height':h},permissions=['clipboard-read','clipboard-write'])
+        page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+        def load(query):
+            page.goto(base+query)
+            page.locator('#target math').wait_for()
+        def check_width():assert not page.evaluate('document.documentElement.scrollWidth>innerWidth'),(w,h,'overflow')
+        def snapshot(label,full=False):
+            check_width();page.screenshot(path=f'screenshots/{w}x{h}-{label}.png',full_page=full)
+        def query(level,seed,ops):return f'?v=3&seed={seed}&level={level}&difficulty=standard&count=4&mode=classic&ops={ops}'
+        load(query('easy',17,'DIMR'));original=page.locator('#target').inner_html()
+        expect(page.locator('[data-level=easy]')).to_have_attribute('aria-pressed','true');expect(page.locator('.tile')).to_have_count(4);expect(page.locator('.op')).to_have_count(4)
+        page.locator('#project').click();snapshot('easy')
+        if w>=1000:
+            box=page.locator('#clock').bounding_box();assert box['y']+box['height']<=h,(w,h,'clock outside viewport')
+        page.locator('#hint').click();expect(page.locator('#solution h2')).to_have_text('Hint');page.locator('#step').click();expect(page.locator('.step')).to_have_count(1);page.locator('#full').click();expect(page.locator('#full')).to_be_disabled();page.locator('#hide').click();expect(page.locator('#solution')).to_be_hidden()
+        page.locator('[data-level=medium]').click();expect(page.locator('[data-level=medium]')).to_have_attribute('aria-pressed','true');expect(page.locator('.op')).to_have_count(5);assert 'sin' in page.locator('#cards').inner_text() or 'cos' in page.locator('#cards').inner_text()
+        page.locator('#prev').click();assert page.locator('#target').inner_html()==original;page.locator('#next').click();expect(page.locator('[data-level=medium]')).to_have_attribute('aria-pressed','true')
+        page.locator('[data-level=hard]').click();expect(page.locator('[data-level=hard]')).to_have_attribute('aria-pressed','true');assert 'ln' in page.locator('#cards').inner_text() or 'e' in page.locator('#cards').inner_text()
+        page.locator('#settings-toggle').click();expect(page.locator('#checks input[value=C]')).to_be_checked();page.locator('#checks input[value=C]').uncheck();page.locator('#apply').click();expect(page.locator('.op')).to_have_count(4)
+        page.locator('[data-level=easy]').click();page.locator('#settings-toggle').click();expect(page.locator('#checks input[value=C]')).to_be_disabled();expect(page.locator('#checks input[value=C]')).not_to_be_checked();page.locator('#settings-toggle').click()
+        for level,seed in [('medium',7),('hard',15)]:
+            load(query(level,seed,'DIMRC'));page.locator('#project').click();snapshot(level);page.locator('#full').click();expect(page.locator('.step').first).to_contain_text('Compose',ignore_case=True);snapshot(level+'-solution',True);page.locator('#hide').click()
+        page.locator('#minutes').select_option('60');page.locator('#start').click();page.wait_for_timeout(1150);page.locator('#start').click();assert 0<int(page.locator('#clock').inner_text().split(':')[1])<60;page.locator('#reset').click();expect(page.locator('#clock')).to_have_text('01:00')
+        page.bring_to_front();page.locator('#share').click();page.wait_for_function("['Puzzle link copied.', 'Copy this URL from your address bar.'].includes(document.getElementById('status').textContent)")
+        if page.locator('#status').inner_text()=='Puzzle link copied.':
+            assert page.evaluate('navigator.clipboard.readText()')==page.url
+        shared=page.url;target=page.locator('#target').inner_html();page.goto(shared);assert page.locator('#target').inner_html()==target
+        page.locator('#settings-toggle').click();page.locator('#difficulty').select_option('challenge');page.locator('#count').select_option('6');page.locator('#mode').select_option('all');page.locator('#checks input[value=A]').check();page.locator('#checks input[value=S]').check();snapshot('settings',True);page.locator('#apply').click();expect(page.locator('.tile')).to_have_count(6);expect(page.locator('.op')).to_have_count(7);page.locator('#full').click();assert page.locator('.step').count()>=6;snapshot('advanced',True);page.locator('#hide').click()
+        page.locator('#settings-toggle').click();page.locator('#checks input[value=D]').uncheck();page.locator('#checks input[value=I]').uncheck();page.locator('#apply').click();expect(page.locator('#status')).to_contain_text('Choose differentiation or integration');expect(page.locator('#settings')).to_be_visible();page.locator('#settings-toggle').click()
+        page.locator('#fullscreen').click();page.wait_for_timeout(150)
         if page.evaluate('!!document.fullscreenElement'):
-            page.locator('#fullscreen').click()
-            page.wait_for_timeout(200)
-            assert not page.evaluate('!!document.fullscreenElement')
-        else:
-            assert 'unavailable' in page.locator('#status').inner_text()
-        assert not errors, errors
-        print(f'PASS {w}x{h}')
-        ctx.close()
+            page.locator('#fullscreen').click();page.wait_for_timeout(150);assert not page.evaluate('!!document.fullscreenElement')
+        else:expect(page.locator('#status')).to_contain_text('unavailable')
+        load('?v=2&seed=17&course=AS&family=mixed&difficulty=standard&count=4&mode=classic&ops=DIMR');expect(page.locator('#meta')).to_contain_text('Archived AS');assert 'v=2' in page.url;page.locator('#next').click();expect(page.locator('[data-level=easy]')).to_have_attribute('aria-pressed','true');assert 'v=3' in page.url
+        assert not errors,errors;print(f'PASS {w}x{h}',flush=True);ctx.close()
     browser.close()
 server.shutdown()

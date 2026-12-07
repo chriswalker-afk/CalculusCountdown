@@ -1,15 +1,16 @@
 "use strict";
-const E=window.CalculusEngine,$=id=>document.getElementById(id);
+const legacy=window.CalculusEngine,E=window.CountdownLevels,$=id=>document.getElementById(id);
 const mi=v=>'<mi>'+v+'</mi>',mn=v=>'<mn>'+v+'</mn>',mo=v=>'<mo>'+v+'</mo>',row=(...v)=>'<mrow>'+v.join('')+'</mrow>',frac=(a,b)=>'<mfrac>'+a+b+'</mfrac>',pow=(a,b)=>'<msup>'+a+b+'</msup>',math=v=>'<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">'+v+'</math>',x=mi('x'),group=v=>row(mo('('),v,mo(')'));
 const number=v=>v<0?row(mo('−'),mn(-v)):mn(v);
+const argPower=a=>(a.q||1)===1?x:pow(x,mn(a.q));
 const symbols={D:frac(mi('d'),row(mi('d'),x)),I:mo('∫'),M:mo('×'),R:frac(mn(1),row(mi('f'),group(x))),A:mo('+'),S:mo('−'),C:row(mi('f'),group(row(mi('g'),group(x))))};
 function expr(f){
  if(!f.length)return mn(0);
  return row(...f.map((a,i)=>{
   const factors=[];
   if(a.p)factors.push(a.p===2?x:pow(x,a.p%2?frac(number(a.p),mn(2)):number(a.p/2)));
-  if(a.e)factors.push(pow(mi('e'),row(a.e===1?'':a.e===-1?mo('−'):number(a.e),x)));
-  if(a.t)factors.push(row(mi(a.t===1?'sin':'cos'),group(row(a.k===1?'':mn(a.k),x))));
+  if(a.e)factors.push(pow(mi('e'),row(a.e===1?'':a.e===-1?mo('−'):number(a.e),argPower(a))));
+  if(a.t)factors.push(row(mi(a.t===1?'sin':'cos'),group(row(a.k===1?'':mn(a.k),argPower(a)))));
   if(a.l)factors.push(a.l===1?row(mi('ln'),x):pow(group(row(mi('ln'),x)),mn(a.l)));
   const c=Math.abs(a.n)===1&&a.d===1&&factors.length?'':a.d===1?mn(Math.abs(a.n)):frac(mn(Math.abs(a.n)),mn(a.d));
   return row(a.n<0?mo('−'):i?mo('+'):'',c,...factors);
@@ -26,21 +27,21 @@ function working(s){
  return '<div class="equation formula">'+math(left)+math(row(mo('='),expr(s.out)))+'</div>';
 }
 function rule(s){
- if(s.op==='I'){const f=s.inputs[0];return 'Antiderivative; take C = 0.'+(f.some(a=>a.l&&a.p!==-2||a.p&&(a.e||a.t))?' Integration by parts.':'')+(f.some(a=>a.l&&a.p===-2)?' Reverse chain rule for logarithmic factors.':'')}
- if(s.op==='D'){const f=s.inputs[0];return f.some(a=>[a.p,a.e,a.t,a.l].filter(Boolean).length>1)?'Product rule (and chain rule where needed).':f.some(a=>Math.abs(a.e)>1||a.k>1)?'Chain rule.':'Differentiate term by term.'}
+ if(s.op==='I'){const f=s.inputs[0];return 'Antiderivative; take C = 0.'+(f.some(a=>a.l&&a.p!==-2||a.p&&(a.e||a.t)&&(a.q||1)===1)?' Integration by parts.':'')+(f.some(a=>a.l&&a.p===-2||(a.q||1)>1)?' Reverse chain rule.':'')}
+ if(s.op==='D'){const f=s.inputs[0];return f.some(a=>[a.p,a.e,a.t,a.l].filter(Boolean).length>1)?'Product rule (and chain rule where needed).':f.some(a=>Math.abs(a.e)>1||a.k>1||(a.q||1)>1)?'Chain rule.':'Differentiate term by term.'}
  return {M:'Multiply and simplify.',A:'Collect like terms.',S:'Subtract and simplify.',R:'Take the reciprocal.',C:'Substitute g(x) into f(x).'}[s.op];
 }
 let history=[],index=-1,revealed=0,showHint=false,deadline=null,remaining=120000,tick=null;
-const defaults={course:'AS',family:'mixed',difficulty:'standard',count:4,mode:'classic',ops:['D','I','M','R']};
-const courseNames={AS:'AS level',AL:'A level',Custom:'Custom'};
-const familyNames={mixed:'Mixed',polynomial:'Polynomials',powers:'Negative / fractional powers',exponential:'Exponentials',logarithm:'Logarithms',trigonometric:'Trigonometry',composite:'Linear composites'};
+const defaults={level:'easy',difficulty:'standard',count:4,mode:'classic',ops:E.defaultsFor('easy')};
+const levelNames={easy:'Easy',medium:'Medium',hard:'Hard'};
+const levelText={easy:'Powers of x only (including constants, negative and fractional powers).',medium:'Powers of x, sin x and cos x. Composition is available.',hard:'Powers of x, sin x, cos x, exponential and logarithmic functions. Composition is available.'};
+function tier(s){return s.level||(s.course==='AS'||['polynomial','powers'].includes(s.family)?'easy':s.family==='trigonometric'?'medium':'hard')}
 for(const [op,name] of Object.entries(E.OPS)){
  const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.value=op;input.name='operation';label.append(input,document.createTextNode(name));$('checks').append(label);
 }
-function sync(s){for(const k of ['course','family','difficulty','count','mode'])$(k).value=s[k];for(const el of $('checks').querySelectorAll('input'))el.checked=s.ops.includes(el.value);filterFamilies()}
-function filterFamilies(){for(const o of $('family').options)o.disabled=$('course').value==='AS'&&!['mixed','polynomial','powers'].includes(o.value);if($('family').selectedOptions[0]?.disabled)$('family').value='mixed'}
-$('course').onchange=filterFamilies;
-function read(){return {course:$('course').value,family:$('family').value,difficulty:$('difficulty').value,count:+$('count').value,mode:$('mode').value,ops:[...$('checks').querySelectorAll('input:checked')].map(e=>e.value)}}
+function sync(s){const level=tier(s);for(const k of ['difficulty','count','mode'])$(k).value=s[k];for(const el of $('checks').querySelectorAll('input')){el.checked=s.ops.includes(el.value);el.disabled=el.value==='C'&&level==='easy';if(el.disabled)el.checked=false}for(const b of document.querySelectorAll('[data-level]'))b.setAttribute('aria-pressed',String(b.dataset.level===level));$('level-description').textContent=levelText[level]}
+function read(){return {level:tier(current()?.settings||defaults),difficulty:$('difficulty').value,count:+$('count').value,mode:$('mode').value,ops:[...$('checks').querySelectorAll('input:checked')].map(e=>e.value)}}
+for(const b of document.querySelectorAll('[data-level]'))b.onclick=()=>{const s=current()?.settings||defaults,level=b.dataset.level;if(s.level===level)return;const ops=s.ops.filter(o=>o!=='C');if(level!=='easy')ops.push('C');if(generate({...s,level,ops})){settings(false);window.scrollTo(0,0)}};
 function current(){return history[index]}
 function status(s,error=false){$('status').textContent=s;$('status').className=error?'error':''}
 function fit(){for(const m of document.querySelectorAll('.formula math,.tile math')){if(!m.getClientRects().length)continue;m.style.fontSize='';const p=m.parentElement;const available=p.classList.contains('tile')?p.clientWidth-16:p.clientWidth;const w=m.getBoundingClientRect().width;if(w>available&&available>0)m.style.fontSize=Math.max(0.12,available/w*0.97)+'em'}}
@@ -56,15 +57,15 @@ function renderSolution(){
 }
 function render(){
  const p=current();if(!p)return;revealed=0;showHint=false;sync(p.settings);
- $('meta').textContent='Puzzle '+(index+1)+' · '+courseNames[p.settings.course]+' · '+p.settings.difficulty[0].toUpperCase()+p.settings.difficulty.slice(1)+' · '+familyNames[p.settings.family];
+ $('meta').textContent='Puzzle '+(index+1)+' · '+(p.version===3?levelNames[p.settings.level]:'Archived '+p.settings.course)+' · '+p.settings.difficulty[0].toUpperCase()+p.settings.difficulty.slice(1)+' length';
  $('target').innerHTML=math(expr(p.target));$('cards').style.setProperty('--card-count',p.cards.length);$('cards').innerHTML=p.cards.map(c=>'<div class="tile formula">'+math(expr(c.expr))+'</div>').join('');
  $('ops').innerHTML=p.settings.ops.map(op=>'<div class="op"><div class="formula">'+math(symbols[op])+'</div><small>'+E.OPS[op]+'</small></div>').join('');
  $('rules').textContent=p.settings.mode==='all'?'Challenge: use every starting card to reach the target.':p.settings.mode==='efficient'?'Challenge: find the shortest route you can.':'Challenge: construct the target using the permitted operations.';
  $('prev').disabled=index===0;renderSolution();resetTimer();status('');
- const q=new URLSearchParams({v:'2',seed:String(p.seed),course:p.settings.course,family:p.settings.family,difficulty:p.settings.difficulty,count:String(p.settings.count),mode:p.settings.mode,ops:p.settings.ops.join('')});window.history.replaceState(null,'','?'+q);fit();
+ const q=new URLSearchParams({v:p.version===3?'3':'2',seed:String(p.seed),...(p.version===3?{level:p.settings.level}:{course:p.settings.course,family:p.settings.family}),difficulty:p.settings.difficulty,count:String(p.settings.count),mode:p.settings.mode,ops:p.settings.ops.join('')});window.history.replaceState(null,'','?'+q);fit();
 }
-function generate(settings,seed){
- try{const p=E.generate(seed??crypto.getRandomValues(new Uint32Array(1))[0],settings);if(!E.replay(p))throw Error('Puzzle validation failed.');history=history.slice(0,index+1);history.push(p);index++;render();return true}catch(e){status(e.message,true);return false}
+function generate(settings,seed,old=false){
+ try{const engine=old?legacy:E;const p=engine.generate(seed??crypto.getRandomValues(new Uint32Array(1))[0],settings);if(!engine.replay(p))throw Error('Puzzle validation failed.');history=history.slice(0,index+1);history.push(p);index++;render();return true}catch(e){status(e.message,true);return false}
 }
 function updateClock(){const s=Math.ceil(remaining/1000);$('clock').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
 function stop(){clearInterval(tick);tick=null;deadline=null;$('start').textContent='Start'}
@@ -72,7 +73,7 @@ function resetTimer(){stop();remaining=+$('minutes').value*1000;updateClock()}
 $('start').onclick=()=>{if(tick){remaining=Math.max(0,deadline-Date.now());stop();updateClock();return}if(!remaining)resetTimer();deadline=Date.now()+remaining;$('start').textContent='Pause';tick=setInterval(()=>{remaining=Math.max(0,deadline-Date.now());updateClock();if(!remaining){stop();status('Time is up — reveal the solution when ready.')}},100)};
 $('reset').onclick=resetTimer;$('minutes').onchange=resetTimer;
 $('prev').onclick=()=>{if(index>0){index--;render()}};
-$('next').onclick=()=>{if(index<history.length-1){index++;render()}else generate(current()?.settings||defaults)};
+$('next').onclick=()=>{if(index<history.length-1){index++;render()}else {const s=current()?.settings||defaults;generate(s.level?s:{...s,level:tier(s),ops:[...new Set([...s.ops,...(tier(s)==='easy'?[]:['C'])])]})}};
 $('apply').onclick=()=>{if(generate(read())){settings(false);window.scrollTo(0,0)}else $('status').scrollIntoView({block:'nearest'})};
 $('hint').onclick=()=>{showHint=true;renderSolution();$('solution').scrollIntoView({block:'nearest'})};
 $('step').onclick=()=>{revealed=Math.min(current().steps.length,revealed+1);renderSolution();$('solution').scrollIntoView({block:'nearest'})};
@@ -84,7 +85,8 @@ $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await docume
 document.addEventListener('fullscreenchange',()=>{$('fullscreen').textContent=document.fullscreenElement?'Exit full screen':'Full screen';fit()});
 sync(defaults);
 const q=new URLSearchParams(location.search);
-if(q.get('v')==='2'&&/^\d{1,10}$/.test(q.get('seed')||'')&&+q.get('seed')<=4294967295){
- const s={course:q.get('course'),family:q.get('family'),difficulty:q.get('difficulty'),count:+q.get('count'),mode:q.get('mode'),ops:(q.get('ops')||'').split('')};
- if(!generate(s,+q.get('seed'))){generate(defaults);status('The shared puzzle could not be generated; a new puzzle is displayed.',true)}
+const validSeed=/^\d{1,10}$/.test(q.get('seed')||'')&&+q.get('seed')<=4294967295;
+if(['2','3'].includes(q.get('v'))&&validSeed){
+ const old=q.get('v')==='2';const s={...(old?{course:q.get('course'),family:q.get('family')}:{level:q.get('level')}),difficulty:q.get('difficulty'),count:+q.get('count'),mode:q.get('mode'),ops:(q.get('ops')||'').split('')};
+ if(!generate(s,+q.get('seed'),old)){generate(defaults);status('The shared puzzle could not be generated; a new puzzle is displayed.',true)}
 }else{generate(defaults);if(q.has('seed'))status('This puzzle link is from an older or invalid generator version. A new puzzle is displayed.',true)}

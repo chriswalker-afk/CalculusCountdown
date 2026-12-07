@@ -14,6 +14,7 @@ jobs:
         with:
           node-version: '22'
       - run: node test.cjs
+      - run: node test-levels.cjs
   browser:
     runs-on: ubuntu-latest
     steps:
@@ -40,14 +41,14 @@ jobs:
           mkdir -p /tmp/calculus-live
           for attempt in $(seq 1 24); do
             ok=1
-            for file in index.html engine.js app.js style.css; do
-              if ! curl --fail --silent --show-error --location --max-time 15 "https://chriswalker-afk.github.io/CalculusCountdown/$file?commit=$GITHUB_SHA&attempt=$attempt" -o "/tmp/calculus-live/$file" || ! cmp -s "$file" "/tmp/calculus-live/$file"; then
+            for file in index.html engine.js levels.js app.js style.css; do
+              if ! curl --fail --silent --show-error --location --max-time 15 "https://calculuscountdown.mrwalkermaths.com/$file?commit=$GITHUB_SHA&attempt=$attempt" -o "/tmp/calculus-live/$file" || ! cmp -s "$file" "/tmp/calculus-live/$file"; then
                 ok=0
               fi
             done
             if [[ "$ok" == 1 ]]; then
-              sha256sum index.html engine.js app.js style.css
-              echo "All four HTTPS-served runtime files match $GITHUB_SHA"
+              sha256sum index.html engine.js levels.js app.js style.css
+              echo "All five HTTPS-served runtime files match $GITHUB_SHA"
               exit 0
             fi
             sleep 10

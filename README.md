@@ -1,15 +1,29 @@
 # Calculus Countdown
 
-A projection-first, static classroom puzzle generator inspired by NRICH Calculus Countdown. No accounts, backend or runtime dependencies.
+Projection-first classroom puzzle generator inspired by NRICH Calculus Countdown. No accounts, backend or runtime dependencies.
 
-Live site: https://chriswalker-afk.github.io/CalculusCountdown/
+Live site: https://calculuscountdown.mrwalkermaths.com/
 
-## Rules
-Consume each input card once; each new result becomes a new card. Use at least one calculus operation. Integration uses C=0 and the common domain x>0. The exact engine uses BigInt intermediates for rational arithmetic and supports finite sums of rational-coefficient powers, exponentials, single trigonometric factors and powers of ln x, plus restricted compositions. It is not a general CAS. AS mode restricts functions to algebraic powers. Function focus guarantees a relevant calculus step, not that every intermediate is of that type.
+## Classroom use
 
-Difficulty uses constructive route length and supported-algebra shortcut checks up to two moves; it is not a guarantee of global optimality. All-card mode may require longer routes and requires multiplication, addition or subtraction. Some especially restrictive selections can be unsatisfiable. Every displayed puzzle is replay-validated. Minimum-moves mode invites students to beat the displayed route. Version-2 share URLs reproduce the revised generator; version-1 links are flagged as old rather than silently generating a different puzzle.
+Choose a starting-card level directly above the puzzle:
+
+- **Easy:** powers of x (including coefficients, constants and negative/fractional powers).
+- **Medium:** Easy cards plus sin x and cos x. Every deal contains a trigonometric card.
+- **Hard:** Medium cards plus e^x and ln x. Every deal contains an exponential or logarithmic card.
+
+Composition is enabled by default for Medium and Hard. Select an outer and inner card in your working: f(g(x)) is ordered. The worked solutions include nonlinear monomial compositions (e.g. sin(x^3), e^(x^2)), linear arguments, supported logarithmic/inverse compositions and the corresponding chain/reverse-chain rules. Not every puzzle requires composition. Easy excludes composition and trig/exp/log intermediate results; Medium excludes exp/log intermediate results.
+
+Teacher settings separately control route length, starting card count, challenge mode and permitted operations. The default level is Easy. Consume each input card once; each result becomes a new card. Use at least one calculus operation. Work on x>0 and take C=0.
+
+The engine constructs and replay-validates every puzzle, uses exact rational arithmetic and supports a bounded algebra rather than arbitrary CAS expressions. It rejects unsupported integrals, compositions, and out-of-range expressions. Difficulty uses route length and shortcut checks up to two moves, not a proof of the global minimum. All-card routes may be longer; some restrictive settings cannot generate a puzzle.
+
+## Shared puzzles
+
+New puzzles use version-3 seed URLs. Version-2 URLs still replay through the unchanged legacy engine. New puzzles generated from an archived puzzle use the corresponding current level.
 
 ## Running and testing
-Serve the root directory with a static HTTP server, for example `python -m http.server 8000`. Run `node test.cjs` for exact replay, seed determinism, supported-algebra shortcut checks and independent numerical cross-checks of all seven operations. Browser testing: `python tests/browser.py` after installing Python Playwright and Chromium. Screenshots are written to screenshots/.
 
-GitHub Pages is configured for this repository. See docs/ACCEPTANCE.md for the acceptance record.
+Serve the root directory with a static HTTP server, e.g. `python -m http.server 8000`. Run `node test.cjs` and `node test-levels.cjs` for legacy and new-level mathematics tests. Run `python tests/browser.py` after installing Playwright and Chromium. GitHub Actions exercises all five viewports, archives screenshots and verifies all five HTTPS runtime files against the committed source.
+
+See docs/ACCEPTANCE.md for the acceptance record.
