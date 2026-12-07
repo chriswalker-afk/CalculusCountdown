@@ -1,15 +1,15 @@
 # Calculus Countdown
 
-A projection-first, static classroom puzzle generator inspired by NRICH Calculus Countdown. No accounts, backend or external dependencies.
+A projection-first, static classroom puzzle generator inspired by NRICH Calculus Countdown. No accounts, backend or runtime dependencies.
 
-Open index.html via a static HTTP server. For GitHub Pages, choose Settings → Pages → Deploy from a branch → main / (root).
+Live site: https://chriswalker-afk.github.io/CalculusCountdown/
 
 ## Rules
-Consume each starting card once; results may be used as new cards. Every generated route contains calculus. Integration uses C=0. Use x>0 as a common domain. The exact engine supports finite sums of rational-coefficient powers, exponentials, single trigonometric factors and powers of ln x, plus restricted compositions. It is not a general CAS. AS mode deliberately restricts functions to algebraic powers.
+Consume each input card once; each new result becomes a new card. Use at least one calculus operation. Integration uses C=0 and the common domain x>0. The exact engine uses BigInt intermediates for rational arithmetic and supports finite sums of rational-coefficient powers, exponentials, single trigonometric factors and powers of ln x, plus restricted compositions. It is not a general CAS. AS mode restricts functions to algebraic powers. Function focus guarantees a relevant calculus step, not that every intermediate is of that type.
 
-Difficulty is based on constructive route length and an exhaustive supported-algebra shortcut search up to two moves; it is not a guarantee of global optimality. All-card mode may require longer routes. Every generated puzzle is replay-validated. Minimum-moves mode invites students to beat the displayed route.
+Difficulty uses constructive route length and supported-algebra shortcut checks up to two moves; it is not a guarantee of global optimality. All-card mode may require longer routes and requires multiplication, addition or subtraction. Some especially restrictive selections can be unsatisfiable. Every displayed puzzle is replay-validated. Minimum-moves mode invites students to beat the displayed route. Version-2 share URLs reproduce the revised generator; version-1 links are flagged as old rather than silently generating a different puzzle.
 
-Teacher controls: function focus, difficulty, number of cards, operations, challenge mode, hint, stepwise/full solution, timer, history, shareable seed URL, projection and fullscreen.
+## Running and testing
+Serve the root directory with a static HTTP server, for example `python -m http.server 8000`. Run `node test.cjs` for exact replay, seed determinism, supported-algebra shortcut checks and independent numerical cross-checks of all seven operations. Browser testing: `python tests/browser.py` after installing Python Playwright and Chromium. Screenshots are written to screenshots/.
 
-## Validation
-Run node test.cjs. Initial engine checks covered 270 generated puzzles and exact derivative/antiderivative examples. Browser and projector acceptance remains to be completed.
+GitHub Pages is configured for this repository. See docs/ACCEPTANCE.md for the acceptance record.

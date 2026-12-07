@@ -1,0 +1,56 @@
+name: Classroom acceptance
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mathematics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node test.cjs
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python tests/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: classroom-screenshots
+          path: screenshots/
+  live-pages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify HTTPS response and all runtime bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/calculus-live
+          for attempt in $(seq 1 24); do
+            ok=1
+            for file in index.html engine.js app.js style.css; do
+              if ! curl --fail --silent --show-error --location --max-time 15 "https://chriswalker-afk.github.io/CalculusCountdown/$file?commit=$GITHUB_SHA&attempt=$attempt" -o "/tmp/calculus-live/$file" || ! cmp -s "$file" "/tmp/calculus-live/$file"; then
+                ok=0
+              fi
+            done
+            if [[ "$ok" == 1 ]]; then
+              sha256sum index.html engine.js app.js style.css
+              echo "All four HTTPS-served runtime files match $GITHUB_SHA"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Live site did not match this commit"
+          exit 1

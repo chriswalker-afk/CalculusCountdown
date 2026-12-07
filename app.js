@@ -22,11 +22,11 @@ function working(s){
  if(s.op==='I')left=row(mo('∫'),group(A),mi('d'),x);
  if(s.op==='R')left=frac(mn(1),A);
  if(s.op==='M'||s.op==='A'||s.op==='S')left=row(par(a),symbols[s.op],par(b));
- if(s.op==='C')return math(row(mi('f'),group(x),mo('='),A,mo(','),mi('g'),group(x),mo('='),B))+'<div class="formula">'+math(row(symbols.C,mo('='),expr(s.out)))+'</div>';
- return math(row(left,mo('='),expr(s.out)));
+ if(s.op==='C')return '<div class="equation formula">'+math(row(mi('f'),group(x),mo('='),A))+math(row(mi('g'),group(x),mo('='),B))+'</div><div class="formula">'+math(row(symbols.C,mo('='),expr(s.out)))+'</div>';
+ return '<div class="equation formula">'+math(left)+math(row(mo('='),expr(s.out)))+'</div>';
 }
 function rule(s){
- if(s.op==='I')return 'Antiderivative; take C = 0.'+(s.inputs[0].some(a=>a.l||a.p&&(a.e||a.t))?' Integration by parts.':'');
+ if(s.op==='I'){const f=s.inputs[0];return 'Antiderivative; take C = 0.'+(f.some(a=>a.l&&a.p!==-2||a.p&&(a.e||a.t))?' Integration by parts.':'')+(f.some(a=>a.l&&a.p===-2)?' Reverse chain rule for logarithmic factors.':'')}
  if(s.op==='D'){const f=s.inputs[0];return f.some(a=>[a.p,a.e,a.t,a.l].filter(Boolean).length>1)?'Product rule (and chain rule where needed).':f.some(a=>Math.abs(a.e)>1||a.k>1)?'Chain rule.':'Differentiate term by term.'}
  return {M:'Multiply and simplify.',A:'Collect like terms.',S:'Subtract and simplify.',R:'Take the reciprocal.',C:'Substitute g(x) into f(x).'}[s.op];
 }
@@ -50,7 +50,7 @@ $('settings-toggle').onclick=()=>settings($('settings').hidden);
 function renderSolution(){
  const p=current();if(!p)return;const el=$('solution');el.hidden=!revealed&&!showHint;document.body.classList.toggle('solution-open',!el.hidden);
  let h='<h2>'+(revealed?'Worked solution':'Hint')+'</h2>';
- if(showHint&&!revealed)h+='<p>One useful intermediate function is:</p><div class="formula hint-formula">'+math(expr(p.steps[0].out))+'</div>';
+ if(showHint&&!revealed)h+=p.steps.length===1?'<p>Try '+(p.steps[0].op==='D'?'differentiating':'integrating')+' this card:</p><div class="formula hint-formula">'+math(expr(p.steps[0].inputs[0]))+'</div>':'<p>One useful intermediate function is:</p><div class="formula hint-formula">'+math(expr(p.steps[0].out))+'</div>';
  if(revealed){h+='<div class="steps">';for(let i=0;i<revealed;i++){const s=p.steps[i];h+='<div class="step"><div class="label">Step '+(i+1)+' · '+E.OPS[s.op]+'</div><div class="formula">'+working(s)+'</div><p>'+rule(s)+'</p></div>'}h+='</div>';if(revealed===p.steps.length)h+='<p>Target achieved in '+p.steps.length+' operations. Other valid routes may exist.</p>'}
  el.innerHTML=h;$('step').disabled=revealed===p.steps.length;$('full').disabled=revealed===p.steps.length;$('hide').disabled=el.hidden;$('hint').disabled=showHint||revealed>0;fit();
 }
