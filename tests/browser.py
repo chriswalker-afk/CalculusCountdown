@@ -18,7 +18,16 @@ with sync_playwright() as p:
         def load(query):
             page.goto(base+query)
             page.locator('#target math').wait_for()
-        def check_width():assert not page.evaluate('document.documentElement.scrollWidth>innerWidth'),(w,h,'overflow')
+        def check_width():
+            assert not page.evaluate('document.documentElement.scrollWidth>innerWidth'),(w,h,'overflow')
+            escaped=page.locator('.formula math').evaluate_all("""els=>els.filter(m=>m.getClientRects().length).map(m=>{const a=m.getBoundingClientRect(),b=m.parentElement.getBoundingClientRect();return {text:m.textContent,a:a.toJSON(),b:b.toJSON()}}).filter(({a,b})=>a.left<b.left-1||a.right>b.right+1)""")
+            assert not escaped,(w,h,'formula outside its display',escaped)
+        def check_studio():
+            expect(page.locator('.studio-board #target math')).to_have_count(1)
+            expect(page.locator('.studio-board #cards')).to_be_visible()
+            expect(page.locator('.teacher-console #next')).to_be_visible()
+            expect(page.locator('.studio-board #next')).to_have_count(0)
+            check_width()
         def snapshot(label,full=False):
             check_width();page.screenshot(path=f'screenshots/{w}x{h}-{label}.png',full_page=full)
         def query(level,seed,ops):return f'?v=3&seed={seed}&level={level}&difficulty=standard&count=4&mode=classic&ops={ops}'
@@ -50,7 +59,13 @@ with sync_playwright() as p:
             check_width()
         load(query('easy',17,'DIMR'));original=page.locator('#target').inner_html()
         expect(page.locator('[data-level=easy]')).to_have_attribute('aria-pressed','true');expect(page.locator('.tile')).to_have_count(4);expect(page.locator('.op')).to_have_count(4);check_card_family('easy')
-        page.locator('#project').click();expect(page.locator('#timer-panel')).to_be_hidden();snapshot('easy')
+        page.locator('#project').click();expect(page.locator('#timer-panel')).to_be_hidden();check_studio();snapshot('easy');snapshot('studio-easy-full',True)
+        if w>=1000:
+            short_target=page.locator('.target').bounding_box()
+            board=page.locator('.studio-board').bounding_box()
+            console=page.locator('.teacher-console').bounding_box()
+            assert short_target['width']<0.7*board['width'],(w,h,'short target frame should be compact')
+            assert console['y']+console['height']<=h,(w,h,'teacher controls outside projection')
         page.locator('#timer-toggle').click();expect(page.locator('#timer-panel')).to_be_visible()
         if w>=1000:
             box=page.locator('#timer-panel').bounding_box();assert box['y']+box['height']<=h,(w,h,'clock outside viewport')
@@ -85,6 +100,14 @@ with sync_playwright() as p:
         assert tokens==['f(x)=2x','g(x)=ex','f(g(x))=2ex'],(w,h,tokens)
         card.screenshot(path=f'screenshots/{w}x{h}-compose-card.png')
         snapshot('compose-solution',True)
+        # The same physical board must handle a long target and six-card/seven-operation deal.
+        load('?v=3&seed=17&level=hard&difficulty=challenge&count=6&mode=all&ops=DIMRASC')
+        page.locator('#project').click();check_studio()
+        expect(page.locator('.tile')).to_have_count(6);expect(page.locator('.op')).to_have_count(7)
+        if w>=1000:
+            assert page.locator('.target').bounding_box()['width']>short_target['width'],(w,h,'target frame did not expand')
+        snapshot('studio-six-card',True);page.locator('#full').click();check_composition_layout();snapshot('studio-six-card-working',True)
+        page.locator('#hide').click()
         # Optional countdown lifecycle and eight presets on every viewport.
         load(query('easy',17,'DIMR'))
         panel=page.locator('#timer-panel');toggle=page.locator('#timer-toggle');clock=page.locator('#clock');start=page.locator('#start');minutes=page.locator('#minutes');reset=page.locator('#reset');state=page.locator('#timer-state');progress=page.locator('#timer-progress')

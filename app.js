@@ -44,7 +44,7 @@ function read(){return {level:tier(current()?.settings||defaults),difficulty:$('
 for(const b of document.querySelectorAll('[data-level]'))b.onclick=()=>{const s=current()?.settings||defaults,level=b.dataset.level;if(s.level===level)return;const ops=s.ops.filter(o=>o!=='C');if(level!=='easy')ops.push('C');if(generate({...s,level,ops})){settings(false);window.scrollTo(0,0)}};
 function current(){return history[index]}
 function status(s,error=false){$('status').textContent=s;$('status').className=error?'error':''}
-function fit(){for(const m of document.querySelectorAll('.formula math,.tile math')){if(!m.getClientRects().length)continue;m.style.fontSize='';const p=m.parentElement;const available=p.classList.contains('tile')?p.clientWidth-16:p.clientWidth;const w=m.getBoundingClientRect().width;if(w>available&&available>0)m.style.fontSize=Math.max(0.12,available/w*0.97)+'em'}}
+function fit(){for(const m of document.querySelectorAll('.formula math,.tile math')){if(!m.getClientRects().length)continue;m.style.fontSize='';const p=m.parentElement;const style=getComputedStyle(p);const available=p.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);const w=m.getBoundingClientRect().width;if(w>available&&available>0)m.style.fontSize=Math.max(0.12,available/w*0.97)+'em'}}
 window.addEventListener('resize',fit);
 function settings(on){$('settings').hidden=!on;$('settings-toggle').setAttribute('aria-expanded',String(on));if(on)$('settings').scrollIntoView({block:'nearest'})}
 $('settings-toggle').onclick=()=>settings($('settings').hidden);

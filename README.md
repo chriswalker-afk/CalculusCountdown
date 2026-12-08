@@ -18,6 +18,10 @@ Teacher settings separately control route length, starting card count, challenge
 
 The engine constructs and replay-validates every puzzle, uses exact rational arithmetic and supports a bounded algebra rather than arbitrary CAS expressions. It rejects unsupported integrals, compositions, and out-of-range expressions. Difficulty uses route length and shortcut checks up to two moves, not a proof of the global minimum. All-card routes may be longer; some restrictive settings cannot generate a puzzle.
 
+## Studio board
+
+The projection-first visual design draws inspiration from the classic television numbers board: a single blue cabinet, a dynamically sized framed target display, recessed function tiles, a compact operation rail and a subordinate teacher console. Revealed solutions use a pale graph-paper working board with separately typeset mathematical steps. The interface is entirely original HTML/CSS/MathML; it uses no television artwork or external runtime dependencies. The three desktop projection sizes keep the standard board and teacher controls in view; mobile and longer solutions scroll vertically.
+
 ## Optional countdown clock
 
 The clock is hidden by default. Select **Show timer** to display a large countdown and progress bar. Choose 30 seconds or 1, 2, 3, 4, 5, 10 or 15 minutes (default 2 minutes). Start, pause, resume, reset or restart the countdown at any time. The final ten seconds use a warning colour; expiry shows "Time’s up!" without revealing the solution or playing sound. A new puzzle, history navigation or duration change resets the countdown without starting it. Hiding the clock also stops and resets it; the chosen duration is retained while the page remains open.
