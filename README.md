@@ -26,6 +26,10 @@ The projection-first visual design draws inspiration from the classic television
 
 The clock is hidden by default. Select **Show timer** to display a large countdown and progress bar. Choose 30 seconds or 1, 2, 3, 4, 5, 10 or 15 minutes (default 2 minutes). Start, pause, resume, reset or restart the countdown at any time. The final ten seconds use a warning colour; expiry shows "Time’s up!" without revealing the solution or playing sound. A new puzzle, history navigation or duration change resets the countdown without starting it. Hiding the clock also stops and resets it; the chosen duration is retained while the page remains open.
 
+## Puzzle navigation
+
+**New puzzle** always makes a fresh random draw using the currently displayed puzzle's settings, even after using Previous. It avoids repeating the same target and unordered starting-card set during the current page session, with up to twelve attempts to find a fresh deal. **Previous** steps back through the viewing history, restoring the exact puzzle, settings and share URL. Starting a fresh draw after going back discards the abandoned forward branch but retains the seen-deal record. Navigation resets the timer and hides any revealed working. Reloading a shared link starts a new viewing history.
+
 ## Shared puzzles
 
 New puzzles use version-3 seed URLs. Version-2 URLs still replay through the unchanged legacy engine. New puzzles generated from an archived puzzle use the corresponding current level.

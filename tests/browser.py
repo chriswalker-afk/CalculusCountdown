@@ -72,7 +72,10 @@ with sync_playwright() as p:
         page.locator('#timer-toggle').click();expect(page.locator('#timer-panel')).to_be_hidden()
         page.locator('#hint').click();expect(page.locator('#solution h2')).to_have_text('Hint');page.locator('#step').click();expect(page.locator('.step')).to_have_count(1);page.locator('#full').click();expect(page.locator('#full')).to_be_disabled();page.locator('#hide').click();expect(page.locator('#solution')).to_be_hidden()
         page.locator('[data-level=medium]').click();expect(page.locator('[data-level=medium]')).to_have_attribute('aria-pressed','true');expect(page.locator('.op')).to_have_count(5);check_card_family('medium')
-        page.locator('#prev').click();assert page.locator('#target').inner_html()==original;page.locator('#next').click();expect(page.locator('[data-level=medium]')).to_have_attribute('aria-pressed','true')
+        page.locator('#prev').click();assert page.locator('#target').inner_html()==original
+        previous_url=page.url
+        page.locator('#next').click();expect(page.locator('[data-level=easy]')).to_have_attribute('aria-pressed','true');assert page.url!=previous_url
+        check_card_family('easy')
         page.locator('[data-level=hard]').click();expect(page.locator('[data-level=hard]')).to_have_attribute('aria-pressed','true');check_card_family('hard')
         page.locator('#settings-toggle').click();expect(page.locator('#checks input[value=C]')).to_be_checked();page.locator('#checks input[value=C]').uncheck();page.locator('#apply').click();expect(page.locator('.op')).to_have_count(4)
         page.locator('[data-level=easy]').click();page.locator('#settings-toggle').click();expect(page.locator('#checks input[value=C]')).to_be_disabled();expect(page.locator('#checks input[value=C]')).not_to_be_checked();page.locator('#settings-toggle').click()
@@ -100,6 +103,34 @@ with sync_playwright() as p:
         assert tokens==['f(x)=2x','g(x)=ex','f(g(x))=2ex'],(w,h,tokens)
         card.screenshot(path=f'screenshots/{w}x{h}-compose-card.png')
         snapshot('compose-solution',True)
+        # New puzzle is a fresh random draw even after going back. Use controlled
+        # random seeds to prove duplicate rejection and exact back-navigation.
+        load(query('easy',17,'DIMR'))
+        def viewed():
+            return page.evaluate("""()=>({url:location.search,target:document.querySelector('#target').textContent,cards:[...document.querySelectorAll('#cards math')].map(m=>m.textContent),ops:document.querySelector('#ops').textContent,meta:document.querySelector('#meta').textContent})""")
+        a=viewed();expect(page.locator('#prev')).to_be_disabled()
+        seeds=page.evaluate("""()=>{
+            const engine=window.CountdownLevels,settings=current().settings;
+            const signature=p=>JSON.stringify([engine.key(p.target),p.cards.map(c=>engine.key(c.expr)).sort()]);
+            const used=new Set([signature(current())]),seeds=[];
+            for(let i=18;i<100&&seeds.length<3;i++){const p=engine.generate(i,settings),key=signature(p);if(!used.has(key)){used.add(key);seeds.push(i)}}
+            return seeds;
+        }""")
+        assert len(seeds)==3
+        page.evaluate("""seeds=>{
+            const original=crypto.getRandomValues;
+            window.restoreRandom=()=>{crypto.getRandomValues=original};
+            window.randomCalls=0;
+            crypto.getRandomValues=arr=>{if(!seeds.length)throw Error('Unexpected random draw');arr[0]=seeds.shift();window.randomCalls++;return arr};
+        }""",[seeds[0],seeds[0],seeds[1],seeds[2]])
+        page.locator('#next').click();b=viewed();assert b!=a and f'seed={seeds[0]}&' in b['url']
+        page.locator('#prev').click();assert viewed()==a;expect(page.locator('#prev')).to_be_disabled()
+        page.locator('#next').click();c=viewed();assert c['url']!=b['url'] and f'seed={seeds[1]}&' in c['url'];assert page.evaluate('window.randomCalls')==3
+        page.locator('#next').click();d=viewed();assert f'seed={seeds[2]}&' in d['url']
+        page.locator('#prev').click();assert viewed()==c
+        page.locator('#prev').click();assert viewed()==a;expect(page.locator('#prev')).to_be_disabled()
+        page.evaluate('window.restoreRandom()')
+        check_width()
         # The same physical board must handle a long target and six-card/seven-operation deal.
         load('?v=3&seed=17&level=hard&difficulty=challenge&count=6&mode=all&ops=DIMRASC')
         page.locator('#project').click();check_studio()
@@ -108,6 +139,13 @@ with sync_playwright() as p:
             assert page.locator('.target').bounding_box()['width']>short_target['width'],(w,h,'target frame did not expand')
         snapshot('studio-six-card',True);page.locator('#full').click();check_composition_layout();snapshot('studio-six-card-working',True)
         page.locator('#hide').click()
+        # Exercise a deterministic corpus of long multi-term solutions; the
+        # previous mobile failure came from a random Hard all-card deal.
+        for seed in range(1,11):
+            load(f'?v=3&seed={seed}&level=hard&difficulty=challenge&count=6&mode=all&ops=DIMRASC')
+            expect(page.locator('.tile')).to_have_count(6);page.locator('#full').click()
+            check_composition_layout()
+            page.locator('#hide').click()
         # Optional countdown lifecycle and eight presets on every viewport.
         load(query('easy',17,'DIMR'))
         panel=page.locator('#timer-panel');toggle=page.locator('#timer-toggle');clock=page.locator('#clock');start=page.locator('#start');minutes=page.locator('#minutes');reset=page.locator('#reset');state=page.locator('#timer-state');progress=page.locator('#timer-progress')

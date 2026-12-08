@@ -32,6 +32,8 @@ function rule(s){
  return {M:'Multiply and simplify.',A:'Collect like terms.',S:'Subtract and simplify.',R:'Take the reciprocal.',C:'Substitute g(x) into f(x).'}[s.op];
 }
 let history=[],index=-1,revealed=0,showHint=false,deadline=null,remaining=120000,tick=null;
+// Keep seen deals even when a back-navigation branch is abandoned.
+const seenDeals=new Set();
 const defaults={level:'easy',difficulty:'standard',count:4,mode:'classic',ops:E.defaultsFor('easy')};
 const levelNames={easy:'Easy',medium:'Medium',hard:'Hard'};
 const levelText={easy:'Powers of x only (including constants, negative and fractional powers).',medium:'Powers of x, sin x and cos x. Composition is available.',hard:'Powers of x, sin x, cos x, exponential and logarithmic functions. Composition is available.'};
@@ -43,8 +45,26 @@ function sync(s){const level=tier(s);for(const k of ['difficulty','count','mode'
 function read(){return {level:tier(current()?.settings||defaults),difficulty:$('difficulty').value,count:+$('count').value,mode:$('mode').value,ops:[...$('checks').querySelectorAll('input:checked')].map(e=>e.value)}}
 for(const b of document.querySelectorAll('[data-level]'))b.onclick=()=>{const s=current()?.settings||defaults,level=b.dataset.level;if(s.level===level)return;const ops=s.ops.filter(o=>o!=='C');if(level!=='easy')ops.push('C');if(generate({...s,level,ops})){settings(false);window.scrollTo(0,0)}};
 function current(){return history[index]}
+function dealKey(p){return JSON.stringify([E.key(p.target),p.cards.map(c=>E.key(c.expr)).sort()])}
 function status(s,error=false){$('status').textContent=s;$('status').className=error?'error':''}
-function fit(){for(const m of document.querySelectorAll('.formula math,.tile math')){if(!m.getClientRects().length)continue;m.style.fontSize='';const p=m.parentElement;const style=getComputedStyle(p);const available=p.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);const w=m.getBoundingClientRect().width;if(w>available&&available>0)m.style.fontSize=Math.max(0.12,available/w*0.97)+'em'}}
+function fit(){
+ const visible=[...document.querySelectorAll('.formula math,.tile math')].filter(m=>m.getClientRects().length);
+ for(const m of visible)m.style.fontSize='';
+ for(const m of visible){
+  const p=m.parentElement;
+  // Re-measure after each resize: MathML font metrics and wrapping are
+  // not necessarily proportional to a single font-size adjustment.
+  for(let i=0;i<8;i++){
+   const style=getComputedStyle(p),available=p.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+   const w=m.getBoundingClientRect().width;
+   if(available<=0||w<=available-1)break;
+   const size=parseFloat(getComputedStyle(m).fontSize);
+   const next=Math.max(1,size*Math.min(.94,Math.max(1,available-2)/w*.94));
+   if(next>=size)break;
+   m.style.fontSize=next+'px';
+  }
+ }
+}
 window.addEventListener('resize',fit);
 function settings(on){$('settings').hidden=!on;$('settings-toggle').setAttribute('aria-expanded',String(on));if(on)$('settings').scrollIntoView({block:'nearest'})}
 $('settings-toggle').onclick=()=>settings($('settings').hidden);
@@ -65,7 +85,19 @@ function render(){
  const q=new URLSearchParams({v:p.version===3?'3':'2',seed:String(p.seed),...(p.version===3?{level:p.settings.level}:{course:p.settings.course,family:p.settings.family}),difficulty:p.settings.difficulty,count:String(p.settings.count),mode:p.settings.mode,ops:p.settings.ops.join('')});window.history.replaceState(null,'','?'+q);fit();
 }
 function generate(settings,seed,old=false){
- try{const engine=old?legacy:E;const p=engine.generate(seed??crypto.getRandomValues(new Uint32Array(1))[0],settings);if(!engine.replay(p))throw Error('Puzzle validation failed.');history=history.slice(0,index+1);history.push(p);index++;render();return true}catch(e){status(e.message,true);return false}
+ try{
+  const engine=old?legacy:E;
+  // Shared links are exact replays; only fresh random deals skip repeats.
+  for(let attempt=0;attempt<(seed==null?12:1);attempt++){
+   const p=engine.generate(seed??crypto.getRandomValues(new Uint32Array(1))[0],settings);
+   if(!engine.replay(p))throw Error('Puzzle validation failed.');
+   const key=dealKey(p);
+   if(seed==null&&seenDeals.has(key))continue;
+   seenDeals.add(key);
+   history=history.slice(0,index+1);history.push(p);index++;render();return true;
+  }
+  throw Error('Could not find a new puzzle with these settings. Try again or change the settings.');
+ }catch(e){status(e.message,true);return false}
 }
 function duration(){return +$('minutes').value*1000}
 function updateClock(){
@@ -95,7 +127,11 @@ $('start').onclick=()=>{
 };
 $('reset').onclick=resetTimer;$('minutes').onchange=resetTimer;
 $('prev').onclick=()=>{if(index>0){index--;render()}};
-$('next').onclick=()=>{if(index<history.length-1){index++;render()}else {const s=current()?.settings||defaults;generate(s.level?s:{...s,level:tier(s),ops:[...new Set([...s.ops,...(tier(s)==='easy'?[]:['C'])])]})}};
+$('next').onclick=()=>{
+ const s=current()?.settings||defaults;
+ // New puzzle is always a fresh draw, never forward navigation.
+ generate(s.level?s:{...s,level:tier(s),ops:[...new Set([...s.ops,...(tier(s)==='easy'?[]:['C'])])]});
+};
 $('apply').onclick=()=>{if(generate(read())){settings(false);window.scrollTo(0,0)}else $('status').scrollIntoView({block:'nearest'})};
 $('hint').onclick=()=>{showHint=true;renderSolution();$('solution').scrollIntoView({block:'nearest'})};
 $('step').onclick=()=>{revealed=Math.min(current().steps.length,revealed+1);renderSolution();$('solution').scrollIntoView({block:'nearest'})};
