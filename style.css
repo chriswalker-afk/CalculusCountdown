@@ -8,3 +8,9 @@
 
 /* Keep the two definitions distinct even in a narrow solution card. */
 .composition-definitions{display:grid;gap:.24em;min-width:0}.step .composition-definition{margin:0}.step .composition-result{margin:.28em 0 0;padding-top:.28em;border-top:1px solid var(--line)}
+
+/* Optional classroom countdown: a large readout without obscuring the puzzle. */
+.timerbar{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 14px;margin:10px 0}
+.timer-readout{display:flex;align-items:center;gap:12px;min-width:0}.timerbar .timer{font-size:clamp(34px,3.7vw,58px);line-height:1.05;white-space:nowrap;min-width:5ch}.timerbar #timer-state{font-size:.85em;color:var(--muted);min-width:6.5ch}.timer-controls{gap:8px}.timer-controls #start{min-width:6ch}.timerbar progress{flex:1 1 100px;min-width:60px;max-width:100%;height:10px;border:0;border-radius:10px;overflow:hidden;accent-color:var(--accent);background:#071b29}.timerbar progress::-webkit-progress-bar{background:#071b29;border-radius:10px}.timerbar progress::-webkit-progress-value{background:var(--accent);border-radius:10px}.timerbar progress::-moz-progress-bar{background:var(--accent);border-radius:10px}.timerbar[data-urgent="true"] .timer,.timerbar[data-state="expired"] #timer-state{color:#ffb3a9}.timerbar[data-urgent="true"] progress{accent-color:#ffb3a9}.timerbar[data-urgent="true"] progress::-webkit-progress-value{background:#ffb3a9}.timerbar[data-urgent="true"] progress::-moz-progress-bar{background:#ffb3a9}
+@media(max-width:700px){.timerbar{padding:10px;gap:10px}.timer-readout{flex:1 1 100%}.timer-controls{flex:1 1 100%}.timerbar progress{flex-basis:100%}.timerbar .timer{font-size:42px}}
+@media(min-width:701px) and (max-height:800px){.timerbar{margin:8px 0;padding:6px 10px}.timerbar .timer{font-size:40px}}

@@ -67,10 +67,32 @@ function render(){
 function generate(settings,seed,old=false){
  try{const engine=old?legacy:E;const p=engine.generate(seed??crypto.getRandomValues(new Uint32Array(1))[0],settings);if(!engine.replay(p))throw Error('Puzzle validation failed.');history=history.slice(0,index+1);history.push(p);index++;render();return true}catch(e){status(e.message,true);return false}
 }
-function updateClock(){const s=Math.ceil(remaining/1000);$('clock').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
-function stop(){clearInterval(tick);tick=null;deadline=null;$('start').textContent='Start'}
-function resetTimer(){stop();remaining=+$('minutes').value*1000;updateClock()}
-$('start').onclick=()=>{if(tick){remaining=Math.max(0,deadline-Date.now());stop();updateClock();return}if(!remaining)resetTimer();deadline=Date.now()+remaining;$('start').textContent='Pause';tick=setInterval(()=>{remaining=Math.max(0,deadline-Date.now());updateClock();if(!remaining){stop();status('Time is up — reveal the solution when ready.')}},100)};
+function duration(){return +$('minutes').value*1000}
+function updateClock(){
+ const seconds=Math.ceil(remaining/1000),state=remaining===0?'expired':tick!==null?'running':remaining<duration()?'paused':'ready';
+ const clock=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+ if($('clock').textContent!==clock)$('clock').textContent=clock;
+ $('timer-panel').dataset.state=state;$('timer-panel').dataset.urgent=String(seconds<=10);
+ const label={ready:'Ready',running:'Running',paused:'Paused',expired:'Time’s up!'}[state];
+ if($('timer-state').textContent!==label)$('timer-state').textContent=label;
+ $('start').textContent={ready:'Start',running:'Pause',paused:'Resume',expired:'Restart'}[state];
+ $('timer-progress').max=duration()/1000;$('timer-progress').value=remaining/1000;
+}
+function stop(){clearInterval(tick);tick=null;deadline=null}
+function resetTimer(){stop();remaining=duration();updateClock()}
+function refreshTimer(){remaining=Math.max(0,deadline-Date.now());if(remaining===0)stop();updateClock()}
+$('timer-toggle').onclick=()=>{
+ const show=$('timer-panel').hidden;
+ if(!show)resetTimer();
+ $('timer-panel').hidden=!show;$('timer-toggle').setAttribute('aria-expanded',String(show));$('timer-toggle').textContent=show?'Hide timer':'Show timer';
+ if(show){updateClock();$('timer-panel').scrollIntoView({block:'nearest'})}
+};
+$('start').onclick=()=>{
+ if($('timer-panel').hidden)return;
+ if(tick!==null){remaining=Math.max(0,deadline-Date.now());stop();updateClock();return}
+ if(remaining===0)resetTimer();
+ deadline=Date.now()+remaining;tick=setInterval(refreshTimer,100);updateClock();
+};
 $('reset').onclick=resetTimer;$('minutes').onchange=resetTimer;
 $('prev').onclick=()=>{if(index>0){index--;render()}};
 $('next').onclick=()=>{if(index<history.length-1){index++;render()}else {const s=current()?.settings||defaults;generate(s.level?s:{...s,level:tier(s),ops:[...new Set([...s.ops,...(tier(s)==='easy'?[]:['C'])])]})}};

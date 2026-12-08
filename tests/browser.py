@@ -50,9 +50,11 @@ with sync_playwright() as p:
             check_width()
         load(query('easy',17,'DIMR'));original=page.locator('#target').inner_html()
         expect(page.locator('[data-level=easy]')).to_have_attribute('aria-pressed','true');expect(page.locator('.tile')).to_have_count(4);expect(page.locator('.op')).to_have_count(4);check_card_family('easy')
-        page.locator('#project').click();snapshot('easy')
+        page.locator('#project').click();expect(page.locator('#timer-panel')).to_be_hidden();snapshot('easy')
+        page.locator('#timer-toggle').click();expect(page.locator('#timer-panel')).to_be_visible()
         if w>=1000:
-            box=page.locator('#clock').bounding_box();assert box['y']+box['height']<=h,(w,h,'clock outside viewport')
+            box=page.locator('#timer-panel').bounding_box();assert box['y']+box['height']<=h,(w,h,'clock outside viewport')
+        page.locator('#timer-toggle').click();expect(page.locator('#timer-panel')).to_be_hidden()
         page.locator('#hint').click();expect(page.locator('#solution h2')).to_have_text('Hint');page.locator('#step').click();expect(page.locator('.step')).to_have_count(1);page.locator('#full').click();expect(page.locator('#full')).to_be_disabled();page.locator('#hide').click();expect(page.locator('#solution')).to_be_hidden()
         page.locator('[data-level=medium]').click();expect(page.locator('[data-level=medium]')).to_have_attribute('aria-pressed','true');expect(page.locator('.op')).to_have_count(5);check_card_family('medium')
         page.locator('#prev').click();assert page.locator('#target').inner_html()==original;page.locator('#next').click();expect(page.locator('[data-level=medium]')).to_have_attribute('aria-pressed','true')
@@ -64,7 +66,7 @@ with sync_playwright() as p:
             load(query(level,seed,'DIMRC'));check_card_family(level,identifier);page.locator('#project').click();snapshot(label)
         for level,seed,identifier in [('medium',7,'sin'),('hard',15,'e')]:
             load(query(level,seed,'DIMRC'));check_card_family(level,identifier);page.locator('#project').click();snapshot(level);page.locator('#full').click();expect(page.locator('.step').first).to_contain_text('Compose',ignore_case=True);check_composition_layout(required=True);snapshot(level+'-solution',True);page.locator('#hide').click()
-        page.locator('#minutes').select_option('60');page.locator('#start').click();page.wait_for_timeout(1150);page.locator('#start').click();assert 0<int(page.locator('#clock').inner_text().split(':')[1])<60;page.locator('#reset').click();expect(page.locator('#clock')).to_have_text('01:00')
+        page.locator('#timer-toggle').click();page.locator('#minutes').select_option('60');page.locator('#start').click();page.wait_for_timeout(1150);page.locator('#start').click();assert 0<int(page.locator('#clock').inner_text().split(':')[1])<60;page.locator('#reset').click();expect(page.locator('#clock')).to_have_text('01:00');page.locator('#timer-toggle').click()
         page.bring_to_front();page.locator('#share').click();page.wait_for_function("['Puzzle link copied.', 'Copy this URL from your address bar.'].includes(document.getElementById('status').textContent)")
         if page.locator('#status').inner_text()=='Puzzle link copied.':
             assert page.evaluate('navigator.clipboard.readText()')==page.url
@@ -83,6 +85,24 @@ with sync_playwright() as p:
         assert tokens==['f(x)=2x','g(x)=ex','f(g(x))=2ex'],(w,h,tokens)
         card.screenshot(path=f'screenshots/{w}x{h}-compose-card.png')
         snapshot('compose-solution',True)
-        assert not errors,errors;print(f'PASS {w}x{h}',flush=True);ctx.close()
+        # Optional countdown lifecycle and eight presets on every viewport.
+        load(query('easy',17,'DIMR'))
+        panel=page.locator('#timer-panel');toggle=page.locator('#timer-toggle');clock=page.locator('#clock');start=page.locator('#start');minutes=page.locator('#minutes');reset=page.locator('#reset');state=page.locator('#timer-state');progress=page.locator('#timer-progress')
+        def ready(value):
+            expect(panel).to_have_attribute('data-state','ready');expect(state).to_have_text('Ready');expect(start).to_have_text('Start');expect(clock).to_have_text(f'{value//60:02d}:{value%60:02d}');assert progress.evaluate('e=>e.max===e.value')
+        expect(panel).to_be_hidden();expect(toggle).to_have_attribute('aria-expanded','false');page.locator('#project').click();toggle.click();expect(panel).to_be_visible();expect(toggle).to_have_attribute('aria-expanded','true');ready(120)
+        if w>=1000:
+            box=panel.bounding_box();assert box['y']+box['height']<=h,(w,h,'timer panel outside viewport',box)
+        assert minutes.locator('option').evaluate_all('(els)=>els.map(e=>+e.value)')==[30,60,120,180,240,300,600,900]
+        for seconds in [30,60,120,180,240,300,600,900]:
+            minutes.select_option(str(seconds));ready(seconds)
+        minutes.select_option('120');snapshot('timer-ready',True)
+        page.clock.install();start.click();expect(state).to_have_text('Running');expect(start).to_have_text('Pause');page.clock.fast_forward(27000);snapshot('timer-running',True);start.click();expect(state).to_have_text('Paused');expect(start).to_have_text('Resume');paused=clock.inner_text();assert paused!='02:00';page.clock.fast_forward(5000);expect(clock).to_have_text(paused)
+        start.click();expect(state).to_have_text('Running');page.clock.fast_forward(120000);expect(state).to_have_text('Time’s up!');expect(panel).to_have_attribute('data-state','expired');expect(clock).to_have_text('00:00');expect(start).to_have_text('Restart');assert progress.evaluate('e=>e.value')==0;expect(page.locator('#solution')).to_be_hidden();snapshot('timer-expired',True)
+        start.click();expect(state).to_have_text('Running');minutes.select_option('30');ready(30);start.click();page.clock.fast_forward(22000);expect(panel).to_have_attribute('data-urgent','true');start.click();reset.click();ready(30)
+        start.click();page.clock.fast_forward(3000);toggle.click();expect(panel).to_be_hidden();page.clock.fast_forward(90000);toggle.click();ready(30)
+        start.click();page.clock.fast_forward(10000);page.locator('#next').click();ready(30);expect(panel).to_be_visible();page.locator('#prev').click();ready(30)
+        page.locator('#full').click();expect(panel).to_be_visible();check_width();page.locator('#hide').click();expect(panel).to_be_visible();toggle.click();expect(panel).to_be_hidden();check_width()
+        assert not errors,errors;print(f'PASS {w}x{h}: inherited journeys and optional countdown',flush=True);ctx.close()
     browser.close()
 server.shutdown()
